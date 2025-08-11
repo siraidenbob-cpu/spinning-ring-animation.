@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spinning Ring Animation</title>
+<style>
+  body { margin: 0; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/examples/js/controls/OrbitControls.js"></script>
+<script>
+  // Globals
+  let t0 = 0;
+  const ringSpinSpeed = 0.0005;
+  let autoMode = true;
+
+  // Scene and camera setup
+  const scene = new THREE.Scene();
+
+  const camera = new THREE.PerspectiveCamera(
+    45,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    5000
+  );
+  camera.position.set(1800, 600, 0);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.enabled = !autoMode;
+
+  // Lighting setup
+  const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+  directionalLight.position.set(1000, 1000, 1000);
+  directionalLight.castShadow = true;
+  directionalLight.shadow.mapSize.width = 2048;
+  directionalLight.shadow.mapSize.height = 2048;
+  directionalLight.shadow.camera.near = 0.5;
+  directionalLight.shadow.camera.far = 3000;
+  scene.add(directionalLight);
+
+  const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+  scene.add(ambientLight);
+
+  // Ground plane to receive shadows
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(5000, 5000),
+    new THREE.ShadowMaterial({ opacity: 0.3 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = 0;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Load texture and create ring
+  const textureLoader = new THREE.TextureLoader();
+  const ringTexture = textureLoader.load('path/to/your/ring-texture.jpg');
+
+  const ringMaterial = new THREE.MeshStandardMaterial({
+    map: ringTexture,
+    roughness: 0.7,
+    metalness: 0.3,
+  });
+
+  const ringGeometry = new THREE.TorusGeometry(900, 100, 30, 100);
+  const texturedRing = new THREE.Mesh(ringGeometry, ringMaterial);
+  texturedRing.castShadow = true;
+  texturedRing.receiveShadow = true;
+
+  const ring = new THREE.Group();
+  ring.add(texturedRing);
+  scene.add(ring);
+
+  // Buildings grid function
+  function createBuildingsGrid(rows, cols, spacing, maxRadius) {
+    const group = new THREE.Group();
+    const buildingMaterial = new THREE.MeshStandardMaterial({ color: 0x808080 });
+
+    const offsetX = (cols - 1) * spacing / 2;
+    const offsetZ = (rows - 1) * spacing / 2;
+
+    for (let i = 0; i < rows; i++) {
+      for (let j = 0; j < cols; j++) {
+        const x = j * spacing - offsetX;
+        const z = i * spacing - offsetZ;
+
+        const distFromCenter = Math.sqrt(x * x + z * z);
+        if (distFromCenter > maxRadius) continue;
+
+        const height = 40 + Math.random() * 80;
+        const buildingGeometry = new THREE.BoxGeometry(20, height, 20);
+        const building = new THREE.Mesh(buildingGeometry, buildingMaterial);
+
+        building.position.set(x, height / 2, z);
+        building.castShadow = true;
+        building.receiveShadow = true;
+
+        group.add(building);
+      }
+    }
+    return group;
+  }
+
+  const buildings = createBuildingsGrid(20, 20, 80, 700);
+  ring.add(buildings);
+
+  // Animate function
+  function animate(currentTime) {
+    if (!t0) t0 = currentTime;
+    const dt = currentTime - t0;
+    t0 = currentTime;
+
+    ring.rotation.y += ringSpinSpeed * dt;
+
+    buildings.visible = camera.position.length() < 1800;
+
+    if (autoMode) {
+      const time = performance.now() * 0.0002;
+      const radius = 1800 + Math.sin(time * 2.0) * 200;
+
+      camera.position.x = Math.cos(time) * radius;
+      camera.position.z = Math.sin(time) * radius;
+      camera.position.y = 600 + Math.sin(time * 0.7) * 200;
+
+      camera.lookAt(0, 0, 0);
+    } else {
+      controls.update();
+    }
+
+    renderer.render(scene, camera);
+
+    requestAnimationFrame(animate);
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Start animation loop
+  requestAnimationFrame(animate);
+</script>
+</body>
+</html>
